@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Extended user information for the client portal.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["client", "admin"] },
+        "region": { "type": "string", "enum": ["India", "Global"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Document": {
+      "title": "Financial Document",
+      "description": "Secure documents uploaded by clients.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID of the client" },
+        "fileName": { "type": "string" },
+        "fileUrl": { "type": "string", "format": "uri" },
+        "status": { "type": "string", "enum": ["Pending", "Reviewed", "Action Required"] },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "category": { "type": "string", "enum": ["Tax", "Audit", "Compliance", "Other"] }
+      },
+      "required": ["ownerId", "fileName", "fileUrl", "status"]
+    },
+    "Lead": {
+      "title": "Visitor Inquiry",
+      "description": "Leads captured from the contact form.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "service": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["New", "Contacted", "Closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message"]
+    },
+    "Message": {
+      "title": "Secure Message",
+      "description": "A secure message between a client and a partner.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["client", "partner"] },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["clientId", "senderId", "senderRole", "content"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile data."
+    },
+    "/documents/{docId}": {
+      "schema": "Document",
+      "description": "Secure client documents."
+    },
+    "/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Visitor inquiries."
+    },
+    "/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Secure messages between clients and partners."
+    }
+  }
+}

@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches Auth UID)
+    // Fields:
+    //   - uid: string (required)
+    //   - displayName: string (optional)
+    //   - email: string (required, format: email)
+    //   - role: string (required, enum: ['client', 'admin'])
+    //   - region: string (optional, enum: ['India', 'Global'])
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: documents
+    // Document ID: {docId}
+    // Fields:
+    //   - ownerId: string (required, matches client UID)
+    //   - fileName: string (required)
+    //   - fileUrl: string (required, format: uri)
+    //   - status: string (required, enum: ['Pending', 'Reviewed', 'Action Required'])
+    //   - uploadedAt: timestamp (required)
+    //   - category: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "cakamalbatra@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.role in ['client', 'admin'] &&
+             data.uid.size() < 128 &&
+             data.email.size() < 256;
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll(['ownerId', 'fileName', 'fileUrl', 'status']) &&
+             data.ownerId is string &&
+             data.fileName is string && data.fileName.size() < 256 &&
+             data.fileUrl is string && data.fileUrl.size() < 2048 &&
+             data.status in ['Pending', 'Reviewed', 'Action Required'];
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['name', 'email', 'message']) &&
+             data.name is string && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.message is string && data.message.size() < 2000;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['clientId', 'senderId', 'senderRole', 'content']) &&
+             data.clientId is string && data.clientId.size() < 128 &&
+             data.senderId is string && data.senderId.size() < 128 &&
+             data.senderRole in ['client', 'partner'] &&
+             data.content is string && data.content.size() < 5000;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Users Collection
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      
+      allow create: if isAuthenticated() && 
+                      isValidUser(request.resource.data) && 
+                      (isOwner(userId) && request.resource.data.role == 'client' || isAdmin());
+                      
+      allow update: if isAuthenticated() && 
+                      isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+    }
+
+    // Documents Collection
+    match /documents/{docId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.ownerId || isAdmin());
+      
+      allow create: if isAuthenticated() && 
+                      isValidDocument(request.resource.data) && 
+                      (request.auth.uid == request.resource.data.ownerId || isAdmin());
+                      
+      allow update: if isAuthenticated() && 
+                      isValidDocument(request.resource.data) && 
+                      ((request.auth.uid == resource.data.ownerId && request.resource.data.ownerId == resource.data.ownerId) || isAdmin());
+                      
+      allow delete: if isAdmin();
+    }
+
+    // Leads Collection
+    match /leads/{leadId} {
+      allow read: if isAdmin();
+      allow create: if isValidLead(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    // Messages Collection
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.clientId || isAdmin());
+      
+      allow create: if isAuthenticated() && 
+                      isValidMessage(request.resource.data) && 
+                      ((request.auth.uid == request.resource.data.clientId && request.resource.data.senderRole == 'client' && request.resource.data.senderId == request.auth.uid) || 
+                       (isAdmin() && request.resource.data.senderRole == 'partner' && request.resource.data.senderId == request.auth.uid));
+                       
+      allow update: if isAuthenticated() && 
+                      isValidMessage(request.resource.data) && 
+                      (request.resource.data.clientId == resource.data.clientId) &&
+                      (request.resource.data.senderId == resource.data.senderId) &&
+                      (request.resource.data.senderRole == resource.data.senderRole) &&
+                      (request.resource.data.content == resource.data.content) &&
+                      (request.auth.uid == resource.data.clientId || isAdmin());
+                      
+      allow delete: if isAdmin();
+    }
+  }
+}

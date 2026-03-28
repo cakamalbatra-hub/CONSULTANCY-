@@ -1,0 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Open+Sans:wght@300;400;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Montserrat", sans-serif;
+  --font-sans: "Open Sans", sans-serif;
+  --font-body: "Open Sans", sans-serif;
+
+  --color-primary-dark: #002147;
+  --color-primary-navy: #00152e;
+  --color-accent-gold: #ff5e14;
+  --color-premium-gold: #e04d0b;
+  --color-bg-cream: #ffffff;
+  --color-bg-paper: #f4f5f8;
+}
+
+@layer base {
+  body {
+    @apply bg-bg-cream text-primary-dark font-body antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif font-bold;
+  }
+}
+
+/* Grayscale to Color Hover Effect */
+.grayscale-hover {
+  @apply grayscale transition-all duration-700 ease-in-out hover:grayscale-0;
+}
+
+/* Premium Ledger Border -> Consultax Card Shadow */
+.ledger-border {
+  @apply bg-white shadow-[0_5px_20px_rgba(0,0,0,0.05)] border-none rounded-sm;
+}
+
+/* Glassmorphism for AI Chat */
+.glass-panel {
+  @apply bg-white/90 backdrop-blur-md shadow-xl border-t-4 border-accent-gold;
+}
